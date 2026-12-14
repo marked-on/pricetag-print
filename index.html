@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Price Tag & Stock Opname Amanda Mart v5</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root{
+  --blue:#0066cc;
+  --red:#e52521;
+  --bg:#f4f6f9;
+  --line:#dde3ec;
+  --ink:#11141a;
+  --muted:#5f6b7a;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Segoe UI',Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+h2{font-size:11.5px;text-transform:uppercase;color:var(--muted);margin:16px 0 8px;letter-spacing:.05em;border-bottom:1px solid #eef1f6;padding-bottom:4px}
+input,button,select{font-family:inherit;font-size:13.5px}
+input[type=text],input[type=date],input[type=number],select{width:100%;padding:9px 10px;border:1px solid #ccd5e0;border-radius:8px;background:#fff}
+button{cursor:pointer;transition:all .15s}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:700}
+.btn:hover{filter:brightness(1.06)}
+.btn:active{opacity:.85}
+.btn-pdf{background:#d92b2b;color:#fff;border:0;border-radius:8px;padding:11px 14px;font-weight:700}
+.btn-pdf:hover{background:#b91c1c}
+.btn2{border:1px solid #ccd5e0;background:#fff;border-radius:8px;padding:9px 12px;font-weight:600;color:#2c3540}
+.btn2:hover{background:#f7f9fc}
+.btn-danger{background:#fff;border:1px solid #f0b7b7;color:#c0392b;border-radius:8px;padding:9px 12px;font-weight:600}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+
+/* ---- Top bar ---- */
+.topbar{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 14px}
+.topbar h1{font-size:15px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hamBtn{display:none;background:#fff;border:1px solid var(--line);border-radius:8px;width:40px;height:40px;font-size:18px}
+.tabs{display:flex;gap:6px;background:#eef1f6;border-radius:10px;padding:3px}
+.tabBtn{border:0;background:transparent;padding:8px 14px;border-radius:8px;font-weight:700;color:#556;font-size:13px}
+.tabBtn.active{background:var(--blue);color:#fff}
+
+/* ---- Layout ---- */
+.wrap{display:flex;min-height:calc(100vh - 57px)}
+.left{width:375px;flex-shrink:0;background:#fff;border-right:1px solid var(--line);padding:16px;overflow:auto}
+.right{flex:1;padding:20px;overflow:auto;min-width:0}
+.overlay{display:none}
+
+/* ---- Data source ---- */
+.srcToggle{display:flex;gap:6px;background:#eef1f6;border-radius:8px;padding:3px;margin-bottom:8px}
+.srcToggle button{flex:1;border:0;background:transparent;padding:7px;border-radius:6px;font-weight:600;font-size:12px}
+.srcToggle button.active{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.srcPane{display:none}
+.srcPane.active{display:block}
+.gsheet-group{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.gsheet-group label{font-size:11px;font-weight:700;color:#445;display:block;margin-bottom:2px}
+.masterInfo{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;background:#f8fafc;padding:8px 10px;border-radius:8px;border:1px solid #e6ebf2}
+.masterInfo b{color:var(--ink)}
+
+/* =========================================================
+   DESAIN PRICE TAG (SESUAI REVISI & REFERENSI GAMBAR)
+   ========================================================= */
+.tag-grid{
+  display:grid;
+  grid-template-columns:repeat(3, max-content);
+  gap:4mm 4mm;
+  justify-content:start;
+  align-content:start;
+}
+.price-tag{
+  border:1px dashed #222;
+  border-radius:7px;
+  background:#fff;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  position:relative;
+  page-break-inside:avoid;
+  break-inside:avoid;
+  -webkit-print-color-adjust:exact !important;
+  print-color-adjust:exact !important;
+}
+.tag-small{width:4cm;height:3.5cm}
+.tag-large{width:6.3cm;height:3.5cm}
+
+/* 1. Deskripsi Produk (Atas Harga, Jelas, Tegas, Ringkas) */
+.tag-name{
+  height:25%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  font-weight:800;
+  font-family:'Arial Narrow','Arial',sans-serif;
+  font-size:7.8pt;
+  color:#000;
+  padding:1mm 1.8mm 0.2mm;
+  line-height:1.12;
+  overflow:hidden;
+  text-transform:uppercase;
+  letter-spacing:-0.1px;
+}
+.tag-large .tag-name{
+  font-size:9.5pt;
+  padding:1.2mm 2.5mm 0.2mm;
+}
+
+/* 2. Komponen Harga Jual (Fokus Utama, Besar, Hemat Ruang) */
+.tag-price{
+  height:27%;
+  display:flex;
+  align-items:baseline;
+  justify-content:center;
+  font-weight:900;
+  font-family:'Arial Black','Arial',sans-serif;
+  font-size:15.5pt;
+  color:#000;
+  line-height:0.95;
+  letter-spacing:-0.6px;
+  padding:0 1.5mm;
+}
+.tag-large .tag-price{
+  font-size:21.5pt;
+  letter-spacing:-0.8px;
+}
+.tag-price .rp{
+  font-size:0.46em;
+  font-weight:800;
+  font-family:Arial,sans-serif;
+  margin-right:2px;
+  align-self:flex-start;
+  margin-top:1.5px;
+}
+.tag-price .unit{
+  font-size:0.48em;
+  font-weight:800;
+  font-family:Arial,sans-serif;
+  margin-left:2px;
+  letter-spacing:0;
+}
+
+/* 3. Barcode Visual (Tepat di bawah harga, scannable kamera & kasir) */
+.tag-bc-wrap{
+  height:27%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  padding:0 1.5mm;
+  overflow:hidden;
+}
+.tag-bc-logo{
+  font-size:6.2pt;
+  line-height:1.05;
+  font-weight:800;
+  color:#d32f2f;
+  text-align:right;
+  flex-shrink:0;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+}
+.tag-bc-logo span{color:#0066cc}
+.tag-bc-logo img{height:15px;width:auto}
+.tag-large .tag-bc-logo img{height:20px}
+.tag-bc-svg-box{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  max-width:100%;
+  overflow:hidden;
+}
+.tag-bc-svg-box svg{
+  display:block;
+  max-width:100%;
+  height:auto;
+}
+
+/* 4. Footer Ornamen: Garis Biru (Kode Planogram) & Garis Merah (Retur & Tgl Cetak) */
+.tag-footer{
+  height:21%;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+}
+.bluebar{
+  height:3.3mm;
+  background:#0070e0 !important;
+  color:#000000 !important;
+  font-size:6pt;
+  font-weight:800;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 1.5mm;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  letter-spacing:0.1px;
+  -webkit-print-color-adjust:exact !important;
+  print-color-adjust:exact !important;
+}
+.tag-large .bluebar{
+  font-size:7.2pt;
+  height:3.5mm;
+}
+.gap1{height:0.6mm;background:#fff}
+.redbar{
+  height:3.3mm;
+  background:#ff1e1e !important;
+  color:#000000 !important;
+  font-size:6pt;
+  font-weight:800;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:0 1.8mm;
+  white-space:nowrap;
+  -webkit-print-color-adjust:exact !important;
+  print-color-adjust:exact !important;
+}
+.tag-large .redbar{
+  font-size:7pt;
+  height:3.5mm;
+}
+
+/* ---- Queue Item ---- */
+.queue-item{border:1px solid #e2e6ee;border-radius:10px;padding:9px 10px;margin-bottom:8px;background:#fcfdff;font-size:12.5px}
+.queue-item .q-title{font-weight:700;color:#111;margin-bottom:2px}
+.queue-item .q-meta{color:#556;font-size:11.5px;margin-bottom:6px}
+.queue-item .q-plano{display:inline-block;background:#e8f2ff;color:#005bb5;font-weight:700;padding:1px 6px;border-radius:4px;font-size:11px;margin-top:2px}
+.qtybtn{width:26px;height:26px;border-radius:6px;border:1px solid #ccd5e0;background:#fff;font-weight:700}
+
+/* ---- Stock Opname ---- */
+.opname-table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:13px}
+.opname-table th,.opname-table td{padding:9px 8px;border-bottom:1px solid #eef1f6;text-align:left;vertical-align:middle}
+.opname-table th{background:#f0f3f8;font-size:11px;text-transform:uppercase;color:var(--muted)}
+.opname-table input[type=number]{width:64px;padding:6px;text-align:center}
+.tag-unknown{background:#fff8e6}
+.badge{display:inline-block;font-size:10px;padding:2px 6px;border-radius:6px;background:#fdecea;color:#c0392b;font-weight:700;margin-left:4px}
+.opname-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.opname-actions>*{flex:1;min-width:140px}
+
+/* ---- Camera Modal ---- */
+.cam-modal{position:fixed;inset:0;background:rgba(10,14,20,.82);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
+.cam-modal.open{display:flex}
+.cam-box{background:#111;border-radius:14px;overflow:hidden;width:min(460px,100%);color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.cam-head{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#1b1e24}
+.cam-head button{background:transparent;border:0;color:#fff;font-size:18px}
+.cam-viewport{position:relative;width:100%;background:#000;min-height:270px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#nativeVideo{width:100%;max-height:340px;object-fit:cover;display:none}
+#reader{width:100%;background:#000}
+.scan-guide{position:absolute;inset:0;pointer-events:none;display:none;align-items:center;justify-content:center}
+.scan-guide-box{width:78%;height:110px;border:2px solid #00e676;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.38);position:relative}
+.scan-guide-line{position:absolute;left:4%;right:4%;top:50%;height:2px;background:#ff3d00;box-shadow:0 0 8px #ff3d00;animation:scanline 1.6s infinite ease-in-out}
+@keyframes scanline{0%,100%{transform:translateY(-35px)}50%{transform:translateY(35px)}}
+.cam-foot{padding:12px 14px;font-size:12.5px;color:#d6d9e0;display:flex;flex-direction:column;gap:8px;background:#181b20}
+.cam-controls{display:flex;gap:8px}
+.cam-controls select{flex:1;background:#252a32;color:#fff;border:1px solid #3a3f47;padding:8px}
+.cam-controls button{background:#2c323d;color:#fff;border:1px solid #454d59;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700}
+.cam-controls button.active{background:#f59e0b;color:#111;border-color:#f59e0b}
+
+/* ---- Toasts ---- */
+#toastWrap{position:fixed;top:14px;right:14px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:330px}
+.toast{padding:11px 14px;border-radius:10px;font-size:13px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.18);color:#fff;animation:slidein .18s ease-out}
+.toast.success{background:#1e9e5a}
+.toast.error{background:#d64545}
+.toast.warning{background:#e08a1e}
+.toast.info{background:#3a6ee0}
+@keyframes slidein{from{transform:translateX(30px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+.tabPanel{display:none}
+.tabPanel.active{display:block}
+
+/* ---- Print Rules (A4 3 Kolom + Warna Akurat) ---- */
+@page{
+  size:A4 portrait;
+  margin:8mm;
+}
+@media print{
+  .no-print{display:none!important}
+  body{background:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+  .wrap{display:block}
+  .right{padding:0!important;overflow:visible!important}
+  .tag-grid{
+    display:grid!important;
+    grid-template-columns:repeat(3, 1fr)!important;
+    gap:3.5mm 3mm!important;
+    justify-items:center;
+  }
+  .price-tag{
+    break-inside:avoid!important;
+    page-break-inside:avoid!important;
+    border:1px dashed #222!important;
+  }
+  .bluebar{background:#0070e0!important;color:#000!important}
+  .redbar{background:#ff1e1e!important;color:#000!important}
+}
+
+/* ---- Mobile ---- */
+@media (max-width:880px){
+  #hamBtn{display:inline-flex;align-items:center;justify-content:center}
+  .wrap{display:block}
+  .left{position:fixed;top:57px;bottom:0;left:0;width:88vw;max-width:355px;transform:translateX(-102%);transition:transform .22s ease;z-index:60;box-shadow:4px 0 24px rgba(0,0,0,.18)}
+  .left.open{transform:translateX(0)}
+  .overlay{display:none;position:fixed;inset:57px 0 0 0;background:rgba(10,14,20,.4);z-index:50}
+  .overlay.show{display:block}
+  .right{padding:12px}
+  .topbar h1{font-size:13px}
+  .tabBtn{padding:8px 10px;font-size:12px}
+  .tag-grid{grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));justify-items:center}
+}
+</style>
+</head>
+<body>
+
+<div id="toastWrap" class="no-print"></div>
+
+<div class="topbar no-print">
+  <button id="hamBtn" aria-label="Menu">☰</button>
+  <h1>Amanda Mart – Price Tag &amp; Stock Opname</h1>
+  <div class="tabs">
+    <button class="tabBtn active" data-tab="pricetag">Price Tag</button>
+    <button class="tabBtn" data-tab="opname">Stock Opname</button>
+  </div>
+</div>
+<div id="overlay" class="overlay no-print"></div>
+
+<div class="wrap">
+  <div class="left no-print" id="sidebar">
+
+    <h2 style="margin-top:0">Sumber Data Master (Auto-Merge)</h2>
+    <div class="srcToggle">
+      <button type="button" class="active" data-src="gsheet">Google Sheet (3 Link)</button>
+      <button type="button" data-src="file">Upload File Excel/CSV</button>
+    </div>
+
+    <div class="srcPane active" data-src="gsheet">
+      <div class="gsheet-group">
+        <div>
+          <label>1. Sheet Master Harga (price1, descp, barcode)</label>
+          <input type="text" id="gsheetPriceUrl" value="https://docs.google.com/spreadsheets/d/1EuCpfyUd69pjkgSUeezccbwOsSE1iGr6L1XHrB9dZRQ/edit?usp=sharing" placeholder="Link Google Sheet Harga">
+        </div>
+        <div>
+          <label>2. Sheet Detail Produk (sat1, retur_h) – Opsional</label>
+          <input type="text" id="gsheetDetailUrl" value="https://docs.google.com/spreadsheets/d/1RQfrxvfhMt741rQuI1fS39aS31Ya5meUi4U81FFBf-c/edit?usp=sharing" placeholder="Link Google Sheet Detail Produk">
+        </div>
+        <div>
+          <label>3. Sheet Master Planogram (plu, plano) – Opsional</label>
+          <input type="text" id="gsheetPlanoUrl" value="https://docs.google.com/spreadsheets/d/18QjohXTD2pNnlG8ZUf6-bUg-6HAsXY_3Sg0jK2mLSGk/edit?usp=sharing" placeholder="Link Google Sheet Planogram">
+        </div>
+      </div>
+      <button class="btn" id="btnGsheetPull" style="width:100%">🔄 Sinkron &amp; Gabungkan Data</button>
+      <div style="font-size:11px;color:#778;margin-top:4px">Ketiga sheet otomatis digabung via PLU/Barcode &amp; tersimpan offline.</div>
+    </div>
+
+    <div class="srcPane" data-src="file">
+      <label style="font-size:11px;font-weight:700;color:#445">Upload File Master / Detail / Planogram (.xlsx/.csv)</label>
+      <input type="file" id="masterFile" accept=".xlsx,.xls,.csv" multiple style="margin-top:4px">
+      <div style="font-size:11px;color:#778;margin-top:4px">Bisa pilih 1 atau 3 file sekaligus untuk digabung otomatis.</div>
+    </div>
+
+    <div class="masterInfo">
+      <b id="masterCount">0</b> produk siap &middot; <b id="planoCount">0</b> ada planogram<br>
+      Sumber: <span id="masterSrc">-</span>
+    </div>
+
+    <div data-tab="pricetag">
+      <h2>Input Produk</h2>
+      <input id="scanInput" type="text" placeholder="Scan / ketik barcode atau PLU lalu Enter">
+      <div id="scanMsg" style="font-size:12px;color:#c33;height:16px;margin-top:3px"></div>
+      <button class="btn2" id="btnCamPricetag" style="width:100%;margin-top:2px">📷 Scan Kamera (High-Sensitivity)</button>
+
+      <div style="margin-top:10px;background:#f8fafc;padding:8px;border-radius:8px;border:1px solid #e5eaf1">
+        <b style="font-size:12px;color:#334">Tambah Per Rak / Planogram</b>
+        <div class="row" style="margin-top:5px">
+          <input type="text" id="planoFilterInput" placeholder="Contoh: PH1A-1 atau BW1-6">
+          <button type="button" class="btn2" id="btnAddByPlano" style="flex:0 0 auto">+ Rak</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px"><b style="font-size:12.5px">Batch Upload (Excel/CSV)</b>
+      <input type="file" id="batchFile" accept=".xlsx,.xls,.csv" style="margin-top:4px"></div>
+
+      <h2>Antrian Cetak</h2>
+      <div id="queueList" style="max-height:220px;overflow:auto"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px">
+        <span>Total tag: <b id="totalTags">0</b></span>
+        <button id="btnClear" class="btn2" style="font-size:12px;padding:6px 10px">Kosongkan</button>
+      </div>
+
+      <h2>Ukuran Tag</h2>
+      <label><input type="radio" name="size" value="small"> Tag Kecil 4 × 3.5 cm</label><br>
+      <label><input type="radio" name="size" value="large" checked> Tag Besar 6.3 × 3.5 cm – 3 kolom A4</label>
+
+      <h2>Tanggal Cetak &amp; Retur</h2>
+      <label><input type="checkbox" id="showExpire" checked> Tampilkan info retur (kiri bawah)</label><br>
+      <label><input type="radio" name="expireSrc" value="auto" checked> Otomatis (kolom retur_h / retur_hari)</label><br>
+      <label><input type="radio" name="expireSrc" value="manual"> Manual</label><br>
+      <div id="manualExpireWrap" style="display:none;margin-top:4px">
+        Keterangan kiri bawah<input type="text" id="expireText" value="R_H-90 DAYS">
+      </div>
+      <div style="margin-top:6px">Tanggal Cetak (kanan bawah, hitam)<input type="date" id="expireDate"></div>
+
+      <h2>Logo Toko</h2>
+      <input type="file" id="logoFile" accept="image/*">
+      <div id="logoPreviewWrap" style="display:none;margin-top:8px;align-items:center;gap:8px">
+        <img id="logoPreview" style="height:22px;vertical-align:middle;border:1px solid #ccd5e0;border-radius:4px;padding:2px;background:#fff">
+        <button class="btn2" id="btnLogoRemove" style="margin-left:8px;padding:5px 10px;font-size:12px">Hapus Logo</button>
+      </div>
+
+      <h2>Download PDF &amp; Cetak</h2>
+      <button class="btn-pdf" id="btnDownloadPdf" style="width:100%">⬇️ Download PDF (A4 – 3 Kolom)</button>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" id="btnPrint">🖨️ Print Langsung</button>
+        <button class="btn2" id="btnOpen">↗️ Tab Cetak</button>
+      </div>
+      <p style="font-size:11px;color:#667;margin-top:6px;line-height:1.4">
+        • PDF otomatis tersusun <b>3 kolom ke samping</b> di kertas A4.<br>
+        • Garis biru (Planogram) &amp; garis merah (Tgl Cetak hitam) terbawa penuh.
+      </p>
+    </div>
+
+    <div data-tab="opname" style="display:none">
+      <h2>Scan Stock Opname</h2>
+      <input id="opnameScanInput" type="text" placeholder="Scan / ketik barcode lalu Enter">
+      <button class="btn2" id="btnCamOpname" style="width:100%;margin-top:6px">📷 Scan Kamera</button>
+      <div class="masterInfo" style="margin-top:8px">Barcode yang tidak ada di master tetap dicatat, ditandai <span class="badge">?</span></div>
+
+      <h2>Ringkasan</h2>
+      <div class="masterInfo"><b id="opnameItemCount">0</b> jenis produk &middot; <b id="opnameQtyTotal">0</b> total qty</div>
+      <div class="opname-actions">
+        <button class="btn" id="btnExportOpname">⬇️ Export Excel</button>
+        <button class="btn-danger" id="btnClearOpname">Kosongkan</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="tabPanel active" id="panel-pricetag">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px" class="no-print">
+        <h3 style="margin:0">Preview Price Tag (Layout 3 Kolom A4)</h3>
+        <span style="font-size:12px;color:#556">Garis putus-putus = batas potong label</span>
+      </div>
+      <div id="printArea">
+        <div id="tagGrid" class="tag-grid"></div>
+      </div>
+      <div id="emptyMsg" style="color:#888;padding:24px;text-align:center;background:#fff;border-radius:10px;border:1px dashed #ccd5e0">
+        Belum ada price tag. Scan barcode/PLU atau pilih rak planogram di panel kiri.
+      </div>
+    </div>
+
+    <div class="tabPanel" id="panel-opname">
+      <h3>Daftar Stock Opname</h3>
+      <div style="overflow:auto">
+      <table class="opname-table">
+        <thead><tr><th>#</th><th>Barcode</th><th>PLU</th><th>Nama Produk</th><th>Satuan</th><th>Qty Fisik</th><th></th></tr></thead>
+        <tbody id="opnameBody"></tbody>
+      </table>
+      </div>
+      <div id="opnameEmptyMsg" style="color:#888;margin-top:12px">Belum ada item. Scan barcode di kiri untuk mulai stock opname.</div>
+    </div>
+  </div>
+</div>
+
+<!-- CAMERA MODAL -->
+<div class="cam-modal no-print" id="camModal">
+  <div class="cam-box">
+    <div class="cam-head">
+      <span id="camTitle">Scan Barcode</span>
+      <button id="camClose" aria-label="Tutup">✕</button>
+    </div>
+    <div class="cam-viewport">
+      <video id="nativeVideo" playsinline muted></video>
+      <div id="reader"></div>
+      <div class="scan-guide" id="scanGuide">
+        <div class="scan-guide-box"><div class="scan-guide-line"></div></div>
+      </div>
+    </div>
+    <div class="cam-foot">
+      <span id="camHint">Mengaktifkan kamera…</span>
+      <div class="cam-controls">
+        <select id="camSelect" style="display:none"></select>
+        <button type="button" id="btnTorch" style="display:none">🔦 Senter</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ TOAST / ERROR NOTIF ============ */
+function showToast(type,msg,ms){
+  ms=ms||3600;
+  const wrap=document.getElementById('toastWrap');
+  const el=document.createElement('div');
+  el.className='toast '+(type||'info');
+  el.textContent=msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .3s';setTimeout(()=>el.remove(),300)},ms);
+}
+window.addEventListener('error',e=>{showToast('error','Terjadi kesalahan: '+(e.message||'unknown'))});
+window.addEventListener('unhandledrejection',e=>{showToast('error','Terjadi kesalahan: '+(e.reason&&e.reason.message?e.reason.message:e.reason))});
+
+/* ============ TABS ============ */
+document.querySelectorAll('.tabBtn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tabBtn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  const tab=b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(el=>{
+    if(el.classList.contains('tabBtn'))return;
+    el.style.display=(el.dataset.tab===tab)?'':'none';
+  });
+  document.getElementById('panel-pricetag').classList.toggle('active',tab==='pricetag');
+  document.getElementById('panel-opname').classList.toggle('active',tab==='opname');
+  closeSidebarMobile();
+}));
+
+/* ============ MOBILE SIDEBAR ============ */
+const sidebar=document.getElementById('sidebar'), overlay=document.getElementById('overlay');
+document.getElementById('hamBtn').onclick=()=>{sidebar.classList.add('open');overlay.classList.add('show')};
+overlay.onclick=()=>closeSidebarMobile();
+function closeSidebarMobile(){sidebar.classList.remove('open');overlay.classList.remove('show')}
+
+/* ============ DATA SOURCE TOGGLE ============ */
+document.querySelectorAll('.srcToggle button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.srcToggle button').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.querySelectorAll('.srcPane').forEach(p=>p.classList.toggle('active',p.dataset.src===b.dataset.src));
+}));
+
+/* ============ PENYIMPANAN OFFLINE (IndexedDB) ============ */
+const IDB_NAME='amanda_pricetag_db_v5', IDB_STORE='kv';
+function idbOpen(){
+  return new Promise((resolve,reject)=>{
+    if(!window.indexedDB){reject(new Error('IndexedDB tidak didukung browser ini'));return}
+    const req=indexedDB.open(IDB_NAME,1);
+    req.onupgradeneeded=()=>{req.result.createObjectStore(IDB_STORE)};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function idbSet(key,value){
+  try{
+    const db=await idbOpen();
+    return new Promise(resolve=>{
+      const tx=db.transaction(IDB_STORE,'readwrite');
+      tx.objectStore(IDB_STORE).put(value,key);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>resolve(false);
+    });
+  }catch(e){return false}
+}
+async function idbGet(key){
+  try{
+    const db=await idbOpen();
+    return new Promise(resolve=>{
+      const tx=db.transaction(IDB_STORE,'readonly');
+      const req=tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>resolve(undefined);
+    });
+  }catch(e){return undefined}
+}
+
+/* ============ SMART PRODUCT NAME COMPACTOR ============
+   Meringkas nama produk yang terlalu panjang tanpa mengubah makna
+   serta membuang kode karton internal seperti _1C24P / _1B10P */
+function compactProductName(rawDesc, shortDesc){
+  let name = String(shortDesc || rawDesc || '').trim();
+  if(!name) return '';
+  // Hilangkan kode kemasan karton internal di akhir (misal: _1C24P, _1C6P, _1B10P)
+  name = name.replace(/[\s_]+1[CB]\d+[A-Z0-9.]*\s*$/i, '').replace(/\(double item\s*\)/gi, '').trim();
+  // Jika masih > 34 karakter, ringkas kata umum ritel secara cerdas tanpa ubah makna
+  if(name.length > 34){
+    const rules = [
+      [/\bMINYAK GORENG\b/gi, 'MYK GRG'],
+      [/\bTEPUNG TERIGU\b/gi, 'TEP TERIGU'],
+      [/\bTEPUNG BERAS\b/gi, 'TEP BERAS'],
+      [/\bTEPUNG KETAN\b/gi, 'TEP KETAN'],
+      [/\bTEPUNG TAPIOKA\b/gi, 'TEP TAPIOKA'],
+      [/\bSERBA\s*GUNA\b/gi, 'SBG'],
+      [/\bGULA TEBU\b/gi, 'GULA'],
+      [/\bKRISTAL PUTIH\b/gi, 'PUTIH'],
+      [/\bKEMASAN\b/gi, 'KMS'],
+      [/\bORIGINAL\b/gi, 'ORI'],
+      [/\bSPECIAL\b/gi, 'SPC'],
+      [/\bPREMIUM\b/gi, 'PREM'],
+      [/\bPOUCH\b/gi, 'PCH'],
+      [/\bBOTOL\b/gi, 'BTL'],
+      [/\bREFILL\b/gi, 'RFL'],
+      [/\bSACHET\b/gi, 'SCT'],
+      [/\bLITER\b/gi, 'L'],
+      [/\bLTR\b/gi, 'L'],
+      [/\bGRAM\b/gi, 'GR']
+    ];
+    for(const [rx, rep] of rules){
+      if(name.length <= 34) break;
+      name = name.replace(rx, rep);
+    }
+  }
+  return name.replace(/\s{2,}/g, ' ').trim();
+}
+
+/* ============ MASTER DATA & AUTO-MERGE ENGINE ============ */
+let masterMap = new Map(); // key: barcode -> product object
+let pluIndex = new Map();  // key: plu -> barcode
+
+const BARCODE_KEYS = ['barcode','kode','ean'];
+const DESC_KEYS    = ['descp','desc name','desc','nama','nama produk'];
+const SDESC_KEYS   = ['s_descp','short_desc','nama_pendek'];
+const UNIT_KEYS    = ['sat1','unit','satuan'];
+const PRICE_KEYS   = ['price1','hj-mm','hjmm','harga','price'];
+const DISC_KEYS    = ['disc1','diskon','discount'];
+const PLU_KEYS     = ['plu'];
+const RETUR_KEYS   = ['retur_h','retur_hari','retur','keterangan retur'];
+const PLANO_KEYS   = ['planogram','plano','plano) from stdin;','lokasi_rak','rak'];
+
+function getField(keys, names){
+  return keys.find(k => names.includes(String(k).trim().toLowerCase()))
+      || keys.find(k => names.some(n => String(k).trim().toLowerCase().startsWith(n)));
+}
+function toPrice(raw){
+  if(raw===undefined||raw===null||raw==='')return 0;
+  if(typeof raw==='number')return Math.round(raw);
+  const s=String(raw).replace(/[^\d.-]/g,'');
+  const n=parseFloat(s);
+  return isNaN(n)?0:Math.round(n);
+}
+
+/* Menggabungkan data dari beberapa sumber (Harga, Detail Produk, Planogram) */
+function mergeRowsIntoMaster(rows, clearExisting=false){
+  if(clearExisting){
+    masterMap.clear();
+    pluIndex.clear();
+  }
+  // Map sementara untuk planogram & detail berdasarkan PLU
+  const planoByPlu = new Map();
+  const detailByPlu = new Map();
+
+  rows.forEach(r=>{
+    const keys = Object.keys(r);
+    if(!keys.length) return;
+    const bK  = getField(keys, BARCODE_KEYS);
+    const dK  = getField(keys, DESC_KEYS);
+    const sdK = getField(keys, SDESC_KEYS);
+    const uK  = getField(keys, UNIT_KEYS);
+    const pK  = getField(keys, PRICE_KEYS);
+    const dcK = getField(keys, DISC_KEYS);
+    const plK = getField(keys, PLU_KEYS);
+    const rK  = getField(keys, RETUR_KEYS);
+    const pnK = getField(keys, PLANO_KEYS);
+
+    const barcode = bK ? String(r[bK]||'').trim() : '';
+    const plu     = plK ? String(r[plK]||'').trim() : '';
+    const rawDesc = dK ? String(r[dK]||'').trim() : '';
+    const sDesc   = sdK ? String(r[sdK]||'').trim() : '';
+    const unit    = uK ? String(r[uK]||'').trim().toUpperCase() : '';
+    const price   = pK ? toPrice(r[pK]) : null;
+    const disc    = dcK ? toPrice(r[dcK]) : 0;
+    const returH  = rK ? String(r[rK]||'').trim() : '';
+    const plano   = pnK ? String(r[pnK]||'').trim() : '';
+
+    if(plu && plano){
+      planoByPlu.set(plu, plano);
+    }
+    if(plu && (unit || returH || sDesc)){
+      detailByPlu.set(plu, {
+        unit: unit || '',
+        returHari: (returH && returH !== '0') ? returH : '',
+        sDesc: sDesc || ''
+      });
+    }
+
+    if(barcode){
+      const existing = masterMap.get(barcode) || {
+        barcode, plu:'', desc:'', rawDesc:'', sDesc:'', unit:'PCS', price:0, disc:0, returHari:'', planogram:''
+      };
+      if(plu) existing.plu = plu;
+      if(rawDesc) existing.rawDesc = rawDesc;
+      if(sDesc) existing.sDesc = sDesc;
+      if(rawDesc || sDesc) existing.desc = compactProductName(existing.rawDesc, existing.sDesc);
+      if(unit) existing.unit = unit;
+      if(price !== null && price > 0) existing.price = price;
+      if(disc > 0) existing.disc = disc;
+      if(returH && returH !== '0') existing.returHari = returH;
+      if(plano) existing.planogram = plano;
+
+      masterMap.set(barcode, existing);
+      if(existing.plu) pluIndex.set(existing.plu, barcode);
+    }
+  });
+
+  // Terapkan detail & planogram yang cocok berdasarkan PLU ke seluruh masterMap
+  masterMap.forEach((item, bc)=>{
+    if(item.plu){
+      const det = detailByPlu.get(item.plu);
+      if(det){
+        if(det.unit && (!item.unit || item.unit === 'PCS')) item.unit = det.unit;
+        if(det.returHari && !item.returHari) item.returHari = det.returHari;
+        if(det.sDesc && !item.sDesc){
+          item.sDesc = det.sDesc;
+          item.desc = compactProductName(item.rawDesc, item.sDesc);
+        }
+      }
+      const pn = planoByPlu.get(item.plu);
+      if(pn) item.planogram = pn;
+    }
+    if(!item.desc) item.desc = compactProductName(item.rawDesc, item.sDesc) || item.barcode;
+  });
+
+  return masterMap.size;
+}
+
+function updateMasterStats(srcLabel){
+  let withPlano = 0;
+  masterMap.forEach(v=>{ if(v.planogram) withPlano++; });
+  document.getElementById('masterCount').textContent = masterMap.size.toLocaleString('id-ID');
+  document.getElementById('planoCount').textContent = withPlano.toLocaleString('id-ID');
+  if(srcLabel) document.getElementById('masterSrc').textContent = srcLabel;
+}
+
+async function persistMaster(source){
+  await idbSet('masterEntries', Array.from(masterMap.entries()));
+  await idbSet('masterMeta', {source, count:masterMap.size, savedAt:Date.now()});
+}
+
+/* Upload 1 atau banyak file Excel/CSV sekaligus */
+document.getElementById('masterFile').addEventListener('change', async e=>{
+  const files = Array.from(e.target.files || []);
+  if(!files.length) return;
+  try{
+    let allRows = [];
+    for(const f of files){
+      const data = await f.arrayBuffer();
+      const wb = XLSX.read(data, {type:'array'});
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''});
+      allRows = allRows.concat(rows);
+    }
+    const c = mergeRowsIntoMaster(allRows, true);
+    const label = files.length > 1 ? `${files.length} File Gabungan` : `File (${files[0].name})`;
+    updateMasterStats(label);
+    showToast('success', `Master data dimuat: ${c.toLocaleString('id-ID')} produk`);
+    await persistMaster(label);
+  }catch(err){
+    showToast('error', 'Gagal membaca file master: ' + err.message);
+  }
+});
+
+function parseGoogleSheetUrl(url){
+  url = String(url||'').trim();
+  if(!url) return null;
+  let idMatch = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+  if(!idMatch){
+    if(/^[a-zA-Z0-9-_]{20,}$/.test(url)) return {id:url, gid:'0'};
+    return null;
+  }
+  const id = idMatch[1];
+  let gidMatch = url.match(/[?&#]gid=([0-9]+)/);
+  const gid = gidMatch ? gidMatch[1] : '0';
+  return {id, gid};
+}
+
+async function fetchSheetCsvRows(url){
+  const parsed = parseGoogleSheetUrl(url);
+  if(!parsed) return [];
+  const csvUrl = `https://docs.google.com/spreadsheets/d/${parsed.id}/export?format=csv&gid=${parsed.gid}`;
+  const res = await fetch(csvUrl);
+  if(!res.ok) throw new Error(`HTTP ${res.status} – pastikan akses sheet "Anyone with the link"`);
+  const csvText = await res.text();
+  if(/^<!DOCTYPE html/i.test(csvText.trim())) throw new Error('Sheet terkunci. Setel berbagi ke "Anyone with the link - Viewer".');
+  return Papa.parse(csvText, {header:true, skipEmptyLines:true}).data;
+}
+
+async function pullAllGoogleSheets(silent){
+  const uPrice  = document.getElementById('gsheetPriceUrl').value.trim();
+  const uDetail = document.getElementById('gsheetDetailUrl').value.trim();
+  const uPlano  = document.getElementById('gsheetPlanoUrl').value.trim();
+  if(!uPrice && !uDetail && !uPlano){
+    if(!silent) showToast('error','Masukkan minimal 1 link Google Sheet');
+    return false;
+  }
+  const btn = document.getElementById('btnGsheetPull');
+  const orig = btn.textContent;
+  if(!silent){ btn.textContent='Menarik & Menggabungkan Data…'; btn.disabled=true; }
+  try{
+    const [rPrice, rDetail, rPlano] = await Promise.all([
+      uPrice  ? fetchSheetCsvRows(uPrice)  : Promise.resolve([]),
+      uDetail ? fetchSheetCsvRows(uDetail) : Promise.resolve([]),
+      uPlano  ? fetchSheetCsvRows(uPlano)  : Promise.resolve([])
+    ]);
+    const combined = [...rPrice, ...rDetail, ...rPlano];
+    const c = mergeRowsIntoMaster(combined, true);
+    if(c === 0){
+      showToast('warning','0 produk terbaca. Pastikan link Google Sheet publik & kolom sesuai.');
+    }else{
+      showToast('success', `${silent?'Auto-sinkron':'Sinkron'} sukses: ${c.toLocaleString('id-ID')} produk`);
+    }
+    updateMasterStats('Google Sheet (Auto-Merge)');
+    await idbSet('gsheetUrls', {uPrice, uDetail, uPlano});
+    await persistMaster('Google Sheet (Auto-Merge)');
+    return true;
+  }catch(err){
+    showToast('error', (silent?'Gagal auto-sinkron, pakai data offline: ':'Gagal tarik data: ') + err.message);
+    return false;
+  }finally{
+    if(!silent){ btn.textContent=orig; btn.disabled=false; }
+  }
+}
+
+document.getElementById('btnGsheetPull').addEventListener('click', ()=>pullAllGoogleSheets(false));
+
+async function initPersistedData(){
+  try{
+    const meta = await idbGet('masterMeta');
+    const entries = await idbGet('masterEntries');
+    if(meta && entries && entries.length){
+      masterMap = new Map(entries);
+      masterMap.forEach((v,k)=>{ if(v.plu) pluIndex.set(v.plu, k); });
+      const savedAt = new Date(meta.savedAt).toLocaleString('id-ID');
+      updateMasterStats(`${meta.source} · tersimpan ${savedAt}`);
+      showToast('info', `Memuat ${masterMap.size.toLocaleString('id-ID')} produk offline`);
+    }
+  }catch(e){}
+
+  try{
+    const urls = await idbGet('gsheetUrls');
+    if(urls){
+      if(urls.uPrice)  document.getElementById('gsheetPriceUrl').value  = urls.uPrice;
+      if(urls.uDetail) document.getElementById('gsheetDetailUrl').value = urls.uDetail;
+      if(urls.uPlano)  document.getElementById('gsheetPlanoUrl').value  = urls.uPlano;
+    }
+    if(navigator.onLine && document.getElementById('gsheetPriceUrl').value.trim()){
+      pullAllGoogleSheets(true);
+    }
+  }catch(e){}
+}
+window.addEventListener('offline',()=>showToast('warning','Offline: memakai data master tersimpan di perangkat.'));
+window.addEventListener('online',()=>showToast('info','Koneksi internet kembali aktif.'));
+
+/* ============ PRICE TAG CORE & RENDERING ============ */
+let queue = [];
+let tagSize = 'large';
+const DEFAULT_LOGO_BASE64 = '';
+let logoDataUrl = DEFAULT_LOGO_BASE64 || null;
+
+function formatRp(n){ return Number(n||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+/* Format tanggal cetak DD/MM/YYYY sesuai contoh di foto (03/12/2026) */
+function formatPrintDate(isoDate){
+  if(!isoDate) return '';
+  const parts = isoDate.split('-');
+  if(parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  return isoDate;
+}
+
+function findProduct(codeOrPlu){
+  const q = String(codeOrPlu||'').trim();
+  if(!q) return null;
+  if(masterMap.has(q)) return masterMap.get(q);
+  // Cek dengan/tanpa leading zero pada barcode
+  const noZero = q.replace(/^0+/, '');
+  for(const [bc, prod] of masterMap.entries()){
+    if(bc.replace(/^0+/, '') === noZero) return prod;
+  }
+  // Cek berdasarkan PLU
+  if(pluIndex.has(q)) return masterMap.get(pluIndex.get(q));
+  return null;
+}
+
+function addBarcode(code, qty=1){
+  const p = findProduct(code);
+  if(!p) return false;
+  const existing = queue.find(q => q.barcode === p.barcode);
+  if(existing) existing.qty += qty;
+  else queue.push({...p, qty});
+  render();
+  return true;
+}
+
+/* Tambah semua item berdasarkan awalan kode rak / planogram */
+document.getElementById('btnAddByPlano').onclick = ()=>{
+  const prefix = document.getElementById('planoFilterInput').value.trim().toUpperCase();
+  if(!prefix){ showToast('warning','Ketik kode rak/planogram dulu (misal: PH1A-1)'); return; }
+  let matched = 0;
+  masterMap.forEach(p=>{
+    if(p.planogram && p.planogram.toUpperCase().startsWith(prefix)){
+      const existing = queue.find(q => q.barcode === p.barcode);
+      if(existing) existing.qty += 1;
+      else queue.push({...p, qty:1});
+      matched++;
+    }
+  });
+  if(matched){
+    render();
+    showToast('success', `${matched} produk dari rak "${prefix}" ditambahkan`);
+  }else{
+    showToast('warning', `Tidak ada produk dengan planogram diawali "${prefix}"`);
+  }
+};
+
+function renderQueue(){
+  const el = document.getElementById('queueList');
+  if(!queue.length){
+    el.innerHTML = '<i style="color:#889;font-size:12px">Belum ada item di antrian</i>';
+  }else{
+    el.innerHTML = queue.map((q,i)=>`
+      <div class="queue-item">
+        <div class="q-title">${esc(q.desc)}</div>
+        <div class="q-meta">
+          <b>Rp. ${formatRp(q.price)}</b> / ${esc(q.unit)} &middot; BC: ${esc(q.barcode)}
+          ${q.disc>0 ? `<span style="color:#d92b2b;font-weight:700"> (Disc Rp ${formatRp(q.disc)})</span>` : ''}
+          ${q.planogram ? `<br><span class="q-plano">Rak: ${esc(q.planogram)}</span>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span>Qty:</span>
+          <button class="qtybtn" onclick="chg(${i},-1)">-</button>
+          <b>${q.qty}</b>
+          <button class="qtybtn" onclick="chg(${i},1)">+</button>
+          <button onclick="editPlano(${i})" class="btn2" style="padding:4px 8px;font-size:11px;margin-left:auto">Edit Rak</button>
+          <button onclick="del(${i})" class="btn2" style="padding:4px 8px;font-size:11px;color:#c0392b">Hapus</button>
+        </div>
+      </div>`).join('');
+  }
+  document.getElementById('totalTags').textContent = queue.reduce((s,q)=>s+q.qty, 0);
+}
+function chg(i,d){ queue[i].qty += d; if(queue[i].qty < 1) queue.splice(i,1); render(); }
+function del(i){ queue.splice(i,1); render(); }
+function editPlano(i){
+  const cur = queue[i].planogram || '';
+  const next = prompt('Masukkan / ubah kode Planogram untuk produk ini:', cur);
+  if(next !== null){
+    queue[i].planogram = next.trim();
+    render();
+  }
+}
+
+/* Render barcode SVG beresolusi tajam agar mudah discan kamera HP & scanner kasir */
+function drawAllBarcodes(container){
+  const isLarge = (tagSize === 'large');
+  container.querySelectorAll('.bc').forEach(svg=>{
+    const code = svg.dataset.code;
+    if(!code) return;
+    // Pilih lebar bar optimal agar muat rapi & quiet-zone terjaga
+    const len = code.length;
+    let barWidth = isLarge ? (len > 12 ? 1.25 : 1.45) : (len > 12 ? 0.95 : 1.15);
+    let barHeight = isLarge ? 22 : 19;
+    try{
+      JsBarcode(svg, code, {
+        format: 'CODE128',
+        displayValue: true,
+        font: 'Arial',
+        fontOptions: 'bold',
+        fontSize: isLarge ? 10 : 8.5,
+        textMargin: 1,
+        height: barHeight,
+        width: barWidth,
+        margin: 2,
+        background: '#ffffff',
+        lineColor: '#000000'
+      });
+    }catch(e){}
+  });
+}
+
+function renderTags(){
+  const grid = document.getElementById('tagGrid');
+  const showExpire = document.getElementById('showExpire').checked;
+  const expireSrc  = (document.querySelector('input[name=expireSrc]:checked')||{value:'auto'}).value;
+  const expireText = document.getElementById('expireText').value;
+  const expireDate = document.getElementById('expireDate').value;
+  const dateFmt    = formatPrintDate(expireDate);
+
+  const logoHtml = logoDataUrl
+    ? `<img src="${logoDataUrl}" alt="Logo">`
+    : `AMANDA<br><span>mart</span>`;
+
+  grid.innerHTML = '';
+  queue.forEach(q=>{
+    const leftLabel = expireSrc === 'auto' ? (q.returHari || '') : expireText;
+    const planoText = q.planogram || '';
+    for(let n=0; n<q.qty; n++){
+      const div = document.createElement('div');
+      div.className = 'price-tag ' + (tagSize === 'large' ? 'tag-large' : 'tag-small');
+      div.innerHTML = `
+        <div class="tag-name">${esc(q.desc)}</div>
+        <div class="tag-price"><span class="rp">Rp.</span>${formatRp(q.price)}<span class="unit">/${esc(q.unit)}</span></div>
+        <div class="tag-bc-wrap">
+          <div class="tag-bc-logo">${logoHtml}</div>
+          <div class="tag-bc-svg-box"><svg class="bc" data-code="${esc(q.barcode)}"></svg></div>
+        </div>
+        <div class="tag-footer">
+          <div class="bluebar">${esc(planoText)}</div>
+          <div class="gap1"></div>
+          <div class="redbar">
+            <span>${showExpire ? esc(leftLabel) : ''}</span>
+            <span>${esc(dateFmt)}</span>
+          </div>
+        </div>`;
+      grid.appendChild(div);
+    }
+  });
+
+  document.getElementById('emptyMsg').style.display = grid.children.length ? 'none' : 'block';
+  drawAllBarcodes(grid);
+}
+
+function render(){ renderQueue(); renderTags(); }
+
+document.getElementById('scanInput').addEventListener('keydown', e=>{
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    const v = e.target.value.trim();
+    if(!v) return;
+    if(addBarcode(v)){
+      e.target.value = '';
+      document.getElementById('scanMsg').style.color = '#1e9e5a';
+      document.getElementById('scanMsg').textContent = '✓ Ditambahkan ke antrian';
+      showToast('success','Produk ditambahkan');
+    }else{
+      document.getElementById('scanMsg').style.color = '#c33';
+      document.getElementById('scanMsg').textContent = '✕ Barcode / PLU tidak ditemukan';
+      showToast('warning', `Kode "${v}" tidak ditemukan di master data`);
+    }
+    setTimeout(()=>document.getElementById('scanMsg').textContent='', 1500);
+  }
+});
+
+document.querySelectorAll('input[name=size]').forEach(r=>r.addEventListener('change', e=>{
+  tagSize = e.target.value;
+  renderTags();
+}));
+['showExpire','expireText','expireDate'].forEach(id=>document.getElementById(id).addEventListener('input', renderTags));
+document.querySelectorAll('input[name=expireSrc]').forEach(r=>r.addEventListener('change', e=>{
+  document.getElementById('manualExpireWrap').style.display = (e.target.value === 'manual') ? 'block' : 'none';
+  renderTags();
+}));
+document.getElementById('expireDate').valueAsDate = new Date();
+
+/* Upload Logo */
+document.getElementById('logoFile').addEventListener('change', e=>{
+  const f = e.target.files[0]; if(!f) return;
+  if(!f.type.startsWith('image/')){ showToast('error','File logo harus berupa gambar'); e.target.value=''; return; }
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    logoDataUrl = ev.target.result;
+    document.getElementById('logoPreview').src = logoDataUrl;
+    document.getElementById('logoPreviewWrap').style.display = 'flex';
+    renderTags();
+    showToast('success','Logo berhasil dipasang');
+  };
+  reader.readAsDataURL(f);
+});
+document.getElementById('btnLogoRemove').onclick = ()=>{
+  logoDataUrl = null;
+  document.getElementById('logoFile').value = '';
+  document.getElementById('logoPreviewWrap').style.display = 'none';
+  renderTags();
+};
+
+document.getElementById('btnClear').onclick = ()=>{ queue=[]; render(); };
+
+/* ============ DOWNLOAD PDF (A4 3 KOLOM BERJEJER & WARNA AKURAT) ============ */
+document.getElementById('btnDownloadPdf').onclick = async ()=>{
+  if(!queue.length){ showToast('warning','Antrian price tag masih kosong'); return; }
+  const btn = document.getElementById('btnDownloadPdf');
+  const orig = btn.textContent;
+  btn.textContent = '⏳ Membuat File PDF A4…';
+  btn.disabled = true;
+
+  try{
+    // Buat container khusus A4 3 kolom agar presisi saat di-render ke PDF
+    const wrapper = document.createElement('div');
+    wrapper.style.width = '194mm'; // Lebar area cetak A4 (210mm - 2x8mm margin)
+    wrapper.style.background = '#ffffff';
+    wrapper.style.padding = '2mm';
+
+    const gridClone = document.createElement('div');
+    gridClone.style.display = 'grid';
+    gridClone.style.gridTemplateColumns = 'repeat(3, 1fr)';
+    gridClone.style.gap = '3.5mm 3mm';
+    gridClone.style.justifyItems = 'center';
+    gridClone.innerHTML = document.getElementById('tagGrid').innerHTML;
+
+    wrapper.appendChild(gridClone);
+    document.body.appendChild(wrapper);
+    drawAllBarcodes(wrapper);
+
+    const fname = `PriceTag_AmandaMart_${new Date().toISOString().slice(0,10)}.pdf`;
+    const opt = {
+      margin:       [8, 8, 8, 8],
+      filename:     fname,
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { scale: 3, useCORS: true, backgroundColor: '#ffffff', logging: false },
+      jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak:    { mode: ['avoid-all', 'css'] }
+    };
+
+    await html2pdf().set(opt).from(wrapper).save();
+    document.body.removeChild(wrapper);
+    showToast('success', 'PDF berhasil diunduh: ' + fname);
+  }catch(err){
+    showToast('error', 'Gagal membuat PDF: ' + err.message);
+  }finally{
+    btn.textContent = orig;
+    btn.disabled = false;
+  }
+};
+
+document.getElementById('btnPrint').onclick = ()=>{
+  if(!queue.length){ showToast('warning','Antrian kosong'); return; }
+  window.print();
+};
+
+document.getElementById('btnOpen').onclick = ()=>{
+  if(!queue.length){ showToast('warning','Antrian kosong'); return; }
+  const tags = document.getElementById('tagGrid').innerHTML;
+  const css = document.querySelector('style').innerText;
+  const w = window.open('','_blank');
+  if(!w){ showToast('error','Pop-up diblokir browser.'); return; }
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Cetak Price Tag - Amanda Mart</title>
+  <style>${css}
+  body{background:#fff;padding:8mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .tag-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3.5mm 3mm;justify-items:center}
+  </style></head><body><div class="tag-grid">${tags}</div>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
+  <script>
+    setTimeout(()=>{
+      document.querySelectorAll(".bc").forEach(s=>{
+        try{
+          JsBarcode(s, s.dataset.code, {format:"CODE128",displayValue:true,font:"Arial",fontOptions:"bold",fontSize:10,textMargin:1,height:22,width:1.35,margin:2});
+        }catch(e){}
+      });
+      setTimeout(()=>window.print(), 350);
+    }, 150);
+  <\/script></body></html>`);
+  w.document.close();
+};
+
+/* Batch Upload */
+document.getElementById('batchFile').addEventListener('change', async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const data = await f.arrayBuffer();
+    const wb = XLSX.read(data, {type:'array'});
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''});
+    let added = 0;
+    rows.forEach(r=>{
+      const keys = Object.keys(r);
+      const bK = getField(keys, [...BARCODE_KEYS, ...PLU_KEYS]);
+      const qK = getField(keys, ['qty','quantity','jumlah']);
+      const code = bK ? String(r[bK]).trim() : '';
+      const qty  = parseInt(qK ? r[qK] : 1) || 1;
+      if(addBarcode(code, qty)) added++;
+    });
+    showToast('success', `Batch selesai: ${added} produk ditambahkan`);
+  }catch(err){
+    showToast('error', 'Gagal membaca file batch: ' + err.message);
+  }
+  e.target.value = '';
+});
+
+/* ============ STOCK OPNAME (TIDAK DIUBAH) ============ */
+let opname = [];
+function addOpname(code, qty=1){
+  code = String(code).trim();
+  if(!code) return false;
+  const p = findProduct(code);
+  const known = !!p;
+  const targetBc = known ? p.barcode : code;
+  let f = opname.find(o=>o.barcode===targetBc);
+  if(f){ f.qty += qty; }
+  else{
+    opname.push(known ? {...p, qty, known:true} : {barcode:code, plu:'', desc:'PRODUK TIDAK DIKENAL', unit:'', qty, known:false});
+  }
+  renderOpname();
+  return known;
+}
+function renderOpname(){
+  const body = document.getElementById('opnameBody');
+  if(!opname.length){
+    body.innerHTML = '';
+    document.getElementById('opnameEmptyMsg').style.display = 'block';
+  }else{
+    document.getElementById('opnameEmptyMsg').style.display = 'none';
+    body.innerHTML = opname.map((o,i)=>`<tr class="${o.known?'':'tag-unknown'}">
+      <td>${i+1}</td>
+      <td>${esc(o.barcode)}</td>
+      <td>${esc(o.plu||'-')}</td>
+      <td>${esc(o.desc)}${o.known?'':' <span class="badge">?</span>'}</td>
+      <td>${esc(o.unit||'-')}</td>
+      <td><input type="number" min="0" value="${o.qty}" onchange="setOpnameQty(${i},this.value)"></td>
+      <td><button class="btn2" onclick="delOpname(${i})">Hapus</button></td>
+    </tr>`).join('');
+  }
+  document.getElementById('opnameItemCount').textContent = opname.length;
+  document.getElementById('opnameQtyTotal').textContent = opname.reduce((s,o)=>s+Number(o.qty||0), 0);
+}
+function setOpnameQty(i,v){ opname[i].qty = Math.max(0, parseInt(v)||0); renderOpname(); }
+function delOpname(i){ opname.splice(i,1); renderOpname(); }
+
+document.getElementById('opnameScanInput').addEventListener('keydown', e=>{
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    const v = e.target.value;
+    if(!v.trim()) return;
+    const known = addOpname(v);
+    e.target.value = '';
+    if(known) showToast('success','Dicatat: qty ditambahkan');
+    else showToast('warning','Barcode tidak ada di master, tetap dicatat');
+  }
+});
+document.getElementById('btnClearOpname').onclick = ()=>{
+  if(!opname.length) return;
+  opname = []; renderOpname(); showToast('info','Daftar stock opname dikosongkan');
+};
+document.getElementById('btnExportOpname').onclick = ()=>{
+  if(!opname.length){ showToast('warning','Belum ada data stock opname'); return; }
+  try{
+    const rows = opname.map((o,i)=>({
+      'No': i+1,
+      'Barcode': o.barcode,
+      'PLU': o.plu||'',
+      'Nama Produk': o.desc,
+      'Satuan': o.unit||'',
+      'Qty Fisik': o.qty,
+      'Status': o.known?'Terdaftar':'Tidak Dikenal',
+      'Tanggal Opname': new Date().toLocaleDateString('id-ID')
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{wch:4},{wch:16},{wch:12},{wch:36},{wch:8},{wch:10},{wch:14},{wch:14}];
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    for(let r=1; r<=range.e.r; r++){
+      ['B','C'].forEach(col=>{ const cell=ws[col+(r+1)]; if(cell){cell.t='s';cell.z='@'} });
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Stock Opname');
+    const fname = 'Stock_Opname_' + new Date().toISOString().slice(0,10) + '.xlsx';
+    XLSX.writeFile(wb, fname);
+    showToast('success', 'Export berhasil: ' + fname);
+  }catch(err){
+    showToast('error', 'Gagal export Excel: ' + err.message);
+  }
+};
+
+/* =========================================================
+   HIGH-SENSITIVITY CAMERA SCANNER (BARCODE & QR CODE)
+   Menggunakan Native BarcodeDetector API (Hardware GPU) +
+   Fallback Html5Qrcode FPS Tinggi + Kontrol Torch/Senter
+   ========================================================= */
+let html5QrCode = null;
+let nativeStream = null;
+let nativeRafId = null;
+let activeTrack = null;
+let torchOn = false;
+let currentCamMode = null;
+let lastScan = {code:'', time:0};
+
+const camModal  = document.getElementById('camModal');
+const camHint   = document.getElementById('camHint');
+const camSelect = document.getElementById('camSelect');
+const btnTorch  = document.getElementById('btnTorch');
+const nativeVid = document.getElementById('nativeVideo');
+const scanGuide = document.getElementById('scanGuide');
+
+function beep(){
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 1150;
+    o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.22, ctx.currentTime);
+    o.start(); o.stop(ctx.currentTime + 0.08);
+  }catch(e){}
+}
+
+function handleDecodedCode(decodedText){
+  const code = String(decodedText||'').trim();
+  if(!code) return;
+  const now = Date.now();
+  if(code === lastScan.code && (now - lastScan.time) < 1300) return;
+  lastScan = {code, time:now};
+  beep();
+  if(navigator.vibrate) navigator.vibrate(65);
+
+  if(currentCamMode === 'opname'){
+    const known = addOpname(code);
+    camHint.textContent = known ? `✓ Dicatat: ${code}` : `⚠ Tidak dikenal (dicatat): ${code}`;
+  }else{
+    const ok = addBarcode(code);
+    camHint.textContent = ok ? `✓ Ditambahkan: ${code}` : `✕ Tidak ada di master: ${code}`;
+    if(!ok) showToast('warning', `Barcode "${code}" tidak ditemukan`);
+  }
+}
+
+async function setupTorchButton(track){
+  activeTrack = track;
+  torchOn = false;
+  btnTorch.classList.remove('active');
+  if(track && track.getCapabilities){
+    const caps = track.getCapabilities();
+    if(caps && caps.torch){
+      btnTorch.style.display = 'inline-block';
+      btnTorch.onclick = async ()=>{
+        try{
+          torchOn = !torchOn;
+          await activeTrack.applyConstraints({advanced:[{torch:torchOn}]});
+          btnTorch.classList.toggle('active', torchOn);
+        }catch(e){ showToast('warning','Senter tidak tersedia'); }
+      };
+      return;
+    }
+  }
+  btnTorch.style.display = 'none';
+}
+
+async function openCamera(mode){
+  currentCamMode = mode;
+  document.getElementById('camTitle').textContent = mode==='opname' ? 'Scan Stock Opname' : 'Scan Barcode / QR';
+  camModal.classList.add('open');
+  camHint.textContent = 'Mengaktifkan kamera fokus tinggi…';
+  camSelect.style.display = 'none';
+  camSelect.innerHTML = '';
+  btnTorch.style.display = 'none';
+
+  try{
+    // Daftar perangkat kamera
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cams = devices.filter(d => d.kind === 'videoinput');
+    let chosenId = null;
+    const back = cams.find(c => /back|rear|environment/i.test(c.label));
+    chosenId = back ? back.deviceId : (cams.length ? cams[cams.length-1].deviceId : undefined);
+
+    if(cams.length > 1){
+      camSelect.style.display = '';
+      cams.forEach((c, idx)=>{
+        const o = document.createElement('option');
+        o.value = c.deviceId;
+        o.textContent = c.label || `Kamera ${idx+1}`;
+        camSelect.appendChild(o);
+      });
+      if(chosenId) camSelect.value = chosenId;
+      camSelect.onchange = ()=>{
+        stopScannerInternal().then(()=>startScanner(camSelect.value));
+      };
+    }
+    await startScanner(chosenId);
+  }catch(err){
+    camHint.textContent = 'Gagal mengakses kamera';
+    showToast('error', 'Izin kamera ditolak atau tidak tersedia: ' + (err.message||err));
+  }
+}
+
+async function startScanner(deviceId){
+  // 1. Prioritaskan Native Hardware BarcodeDetector (Sangat sensitif & cepat untuk barcode 1D + QR)
+  if('BarcodeDetector' in window){
+    try{
+      const supported = await window.BarcodeDetector.getSupportedFormats();
+      const wanted = ['ean_13','ean_8','code_128','code_39','upc_a','upc_e','itf','codabar','qr_code']
+        .filter(f => supported.includes(f));
+      if(wanted.length){
+        const detector = new window.BarcodeDetector({formats: wanted});
+        const constraints = {
+          audio: false,
+          video: {
+            deviceId: deviceId ? {exact: deviceId} : undefined,
+            facingMode: deviceId ? undefined : {ideal: 'environment'},
+            width: {ideal: 1280},
+            height: {ideal: 720},
+            focusMode: {ideal: 'continuous'}
+          }
+        };
+        nativeStream = await navigator.mediaDevices.getUserMedia(constraints);
+        nativeVid.srcObject = nativeStream;
+        nativeVid.style.display = 'block';
+        document.getElementById('reader').style.display = 'none';
+        scanGuide.style.display = 'flex';
+        await nativeVid.play();
+
+        const track = nativeStream.getVideoTracks()[0];
+        await setupTorchButton(track);
+        camHint.textContent = 'Mode Cepat Aktif – Arahkan ke barcode / QR';
+
+        const scanLoop = async ()=>{
+          if(!nativeStream) return;
+          if(nativeVid.readyState === nativeVid.HAVE_ENOUGH_DATA){
+            try{
+              const barcodes = await detector.detect(nativeVid);
+              if(barcodes && barcodes.length){
+                handleDecodedCode(barcodes[0].rawValue);
+              }
+            }catch(e){}
+          }
+          nativeRafId = requestAnimationFrame(scanLoop);
+        };
+        nativeRafId = requestAnimationFrame(scanLoop);
+        return;
+      }
+    }catch(e){
+      // Lanjut ke fallback html5-qrcode jika native gagal
+    }
+  }
+
+  // 2. Fallback: Html5Qrcode dengan FPS tinggi (20 FPS) & kotak bidik lebar
+  nativeVid.style.display = 'none';
+  scanGuide.style.display = 'none';
+  document.getElementById('reader').style.display = 'block';
+  const formats = [
+    Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.EAN_13,
+    Html5QrcodeSupportedFormats.EAN_8,    Html5QrcodeSupportedFormats.UPC_A,
+    Html5QrcodeSupportedFormats.UPC_E,    Html5QrcodeSupportedFormats.CODE_39,
+    Html5QrcodeSupportedFormats.ITF,      Html5QrcodeSupportedFormats.CODABAR,
+    Html5QrcodeSupportedFormats.QR_CODE
+  ];
+  html5QrCode = new Html5Qrcode('reader', {formatsToSupport: formats, verbose: false});
+  const camConfig = deviceId ? {deviceId: {exact: deviceId}} : {facingMode: 'environment'};
+  await html5QrCode.start(
+    camConfig,
+    {
+      fps: 20,
+      qrbox: (vw, vh) => ({ width: Math.min(310, Math.floor(vw * 0.85)), height: Math.min(150, Math.floor(vh * 0.45)) }),
+      aspectRatio: 1.5
+    },
+    (decodedText)=>handleDecodedCode(decodedText),
+    ()=>{}
+  );
+  camHint.textContent = 'Arahkan kamera ke barcode / QR';
+}
+
+async function stopScannerInternal(){
+  if(nativeRafId){ cancelAnimationFrame(nativeRafId); nativeRafId = null; }
+  if(nativeStream){
+    nativeStream.getTracks().forEach(t => t.stop());
+    nativeStream = null;
+  }
+  nativeVid.srcObject = null;
+  nativeVid.style.display = 'none';
+  scanGuide.style.display = 'none';
+  activeTrack = null;
+  if(html5QrCode){
+    try{ await html5QrCode.stop(); }catch(e){}
+    try{ html5QrCode.clear(); }catch(e){}
+    html5QrCode = null;
+  }
+}
+
+async function closeCamera(){
+  await stopScannerInternal();
+  camModal.classList.remove('open');
+}
+document.getElementById('camClose').onclick = closeCamera;
+document.getElementById('btnCamPricetag').onclick = ()=>openCamera('pricetag');
+document.getElementById('btnCamOpname').onclick = ()=>openCamera('opname');
+
+render();
+renderOpname();
+initPersistedData();
+</script>
+</body>
+</html>
